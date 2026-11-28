@@ -58,7 +58,24 @@ int main()
         std::cout << "InvalidArchiveException: "
             << e.what() << '\n';
     }
-
+    try
+    {
+        try
+        {
+            compress(nullptr, 16, compressed, 100);
+        }
+        catch (const ArchiveException& e)
+        {
+            std::cout << "\nRethrowing: "
+                << e.what() << '\n';
+            throw;
+        }
+    }
+    catch (const InvalidInputException& e)
+    {
+        std::cout << "Rethrown exception caught: "
+            << e.what() << '\n';
+    }
     std::cout << "\nProgram completed successfully\n";
 
     return 0;

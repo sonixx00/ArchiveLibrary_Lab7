@@ -1,6 +1,7 @@
 #pragma once
 
 #include <vector>
+#include <cstdint>
 #include "Archive.h"
 #include "ArchiveExceptions.h"
 
@@ -10,7 +11,20 @@ private:
     std::vector<unsigned char> data_;
 
 public:
-    // Strong exception guarantee
+    static uint32_t checksum(
+        const std::vector<unsigned char>& data) noexcept
+    {
+        uint32_t result = 2166136261u;
+
+        for (unsigned char value : data)
+        {
+            result ^= value;
+            result *= 16777619u;
+        }
+
+        return result;
+    }
+
     void compressData(
         const std::vector<unsigned char>& input,
         int capacity)
@@ -30,6 +44,43 @@ public:
             capacity);
 
         temporary.resize(size);
+        data_.swap(temporary);
+    }
+
+    void decompressData(
+        const std::vector<unsigned char>& input,
+        int capacity,
+        uint32_t expectedChecksum,
+        int mode = 1)
+    {
+        if (mode != 1)
+            throw InvalidInputException("Invalid archive mode");
+
+        if (input.empty() or input.size() > 2000000)
+            throw InvalidArchiveException("Invalid archive header");
+
+        if (capacity <= 0 or capacity > 1000000)
+            throw InvalidInputException("Invalid output size");
+
+        if (!isValidArchive(
+            input.data(),
+            static_cast<int>(input.size())))
+        {
+            throw InvalidArchiveException("Corrupted archive");
+        }
+
+        std::vector<unsigned char> temporary(capacity);
+
+        int size = decompress(
+            input.data(),
+            static_cast<int>(input.size()),
+            temporary.data(),
+            capacity);
+
+        temporary.resize(size);
+
+        if (checksum(temporary) != expectedChecksum)
+            throw InvalidArchiveException("Checksum mismatch");
 
         data_.swap(temporary);
     }
@@ -44,7 +95,6 @@ public:
         return data_.empty();
     }
 
-    // No-throw guarantee
     void clear() noexcept
     {
         data_.clear();

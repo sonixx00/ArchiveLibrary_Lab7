@@ -111,3 +111,75 @@ TEST(ArchiveTests, ClearBuffer)
     buffer.clear();
     EXPECT_TRUE(buffer.empty());
 }
+TEST(ArchiveTests, SuccessfulDecompression)
+{
+    ArchiveBuffer buffer;
+
+    std::vector<unsigned char> original = { 'A', 'A', 'A' };
+    std::vector<unsigned char> packed = { 3, 'A' };
+
+    buffer.decompressData(
+        packed, 10, ArchiveBuffer::checksum(original));
+
+    EXPECT_EQ(buffer.data(), original);
+}
+
+TEST(ArchiveTests, InvalidChecksum)
+{
+    ArchiveBuffer buffer;
+
+    EXPECT_THROW(
+        buffer.decompressData({ 3, 'A' }, 10, 0),
+        InvalidArchiveException);
+}
+
+TEST(ArchiveTests, InvalidMode)
+{
+    ArchiveBuffer buffer;
+
+    EXPECT_THROW(
+        buffer.decompressData({ 3, 'A' }, 10, 0, 5),
+        InvalidInputException);
+}
+
+TEST(ArchiveTests, InvalidHeader)
+{
+    ArchiveBuffer buffer;
+
+    EXPECT_THROW(
+        buffer.decompressData({}, 10, 0),
+        InvalidArchiveException);
+}
+
+TEST(ArchiveTests, CorruptedArchive)
+{
+    ArchiveBuffer buffer;
+
+    EXPECT_THROW(
+        buffer.decompressData({ 0, 'A' }, 10, 0),
+        InvalidArchiveException);
+}
+
+TEST(ArchiveTests, SizeLimit)
+{
+    ArchiveBuffer buffer;
+
+    EXPECT_THROW(
+        buffer.decompressData({ 3, 'A' }, 1000001, 0),
+        InvalidInputException);
+}
+
+TEST(ArchiveTests, DecompressionStrongGuarantee)
+{
+    ArchiveBuffer buffer;
+
+    buffer.compressData({ 'B', 'B' }, 10);
+
+    auto previous = buffer.data();
+
+    EXPECT_THROW(
+        buffer.decompressData({ 3, 'A' }, 10, 0),
+        InvalidArchiveException);
+
+    EXPECT_EQ(buffer.data(), previous);
+}
